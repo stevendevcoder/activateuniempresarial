@@ -1,6 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AiRecommendation } from '../../core/api.types';
 import { DayPause } from '../../core/models';
+import { AiService } from '../../core/services/ai.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PausasService } from '../../core/services/pausas.service';
 import { PortalService } from '../../core/services/portal.service';
@@ -20,6 +22,35 @@ export class HomeComponent {
   readonly auth = inject(AuthService);
   readonly pausas = inject(PausasService);
   private readonly portal = inject(PortalService);
+  private readonly ai = inject(AiService);
+
+  // ── Recomendación con IA (EP17) ──
+  readonly aiLoading = signal(false);
+  readonly aiResult = signal<AiRecommendation | null>(null);
+  readonly aiError = signal<string | null>(null);
+
+  /**
+   * Pide una recomendación al backend. El estado de carga se apaga en ambos
+   * caminos para que el botón no quede bloqueado si el proveedor falla.
+   */
+  requestRecommendation(): void {
+    if (this.aiLoading()) return;
+    this.aiLoading.set(true);
+    this.aiError.set(null);
+
+    this.ai.recommend(10).subscribe({
+      next: (result) => {
+        this.aiResult.set(result);
+        this.aiLoading.set(false);
+      },
+      error: (err) => {
+        this.aiError.set(
+          err?.error?.error ?? 'No se pudo obtener la recomendación. Intenta de nuevo.'
+        );
+        this.aiLoading.set(false);
+      },
+    });
+  }
 
   readonly goals = computed(() => this.pausas.activePauses().slice(0, 4));
 
