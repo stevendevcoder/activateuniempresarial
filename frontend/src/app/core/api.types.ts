@@ -283,3 +283,17 @@ export interface ConsentStatus {
   acceptedAt: string | null;
   revokedAt: string | null;
 }
+
+/** Recomendación de pausa generada por IA (EP17). */
+export interface AiRecommendation {
+  routineType: string;
+  durationMinutes: number;
+  reason: string;
+  source: 'gemini';
+  context: {
+    areaName: string | null;
+    availableMinutes: number;
+    completedLast7Days: number;
+    totalCompleted: number;
+  };
+}

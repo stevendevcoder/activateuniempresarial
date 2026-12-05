@@ -136,7 +136,8 @@ npm run migration:run
 npm run migration:revert
 ```
 
-En desarrollo, `synchronize: true` aplica cambios automáticamente.
+En desarrollo y en producción el esquema lo controlan **siempre** las migraciones
+(`synchronize: false` en `data-base.ts`): lo que no esté en una migración no existe.
 
 ---
 
@@ -162,6 +163,45 @@ Nunca se sube el `.env` al repositorio. Usa `.env.example` como plantilla.
 | `BCRYPT_ROUNDS` | Costo del hash de contraseñas |
 | `CORS_ORIGIN` | Origen permitido del frontend |
 | `APP_TIMEZONE` | Zona horaria (default: America/Bogota) |
+| `GEMINI_API_KEY` | Clave de Google AI Studio para las recomendaciones con IA. Si falta, el backend arranca igual y el endpoint responde 503 |
+| `GEMINI_MODEL` | Modelo de Gemini a usar (default: `gemini-3.8-flash`) |
+
+---
+
+## Recomendaciones con IA
+
+El endpoint `POST /api/ai/recommendation` devuelve una pausa recomendada para el
+trabajador autenticado, a partir de su área, su historial reciente y el catálogo
+de rutinas activas. Requiere el permiso `ai:recommend`, que tienen el
+Administrador y el Trabajador.
+
+```bash
+curl -X POST http://localhost:3000/api/ai/recommendation \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{ "availableMinutes": 10 }'
+```
+
+Respuesta:
+
+```json
+{
+  "routineType": "Pausa Visual",
+  "durationMinutes": 10,
+  "reason": "Después de varias horas frente a la pantalla, una pausa visual...",
+  "source": "gemini",
+  "context": {
+    "areaName": "Tecnología",
+    "availableMinutes": 10,
+    "completedLast7Days": 3,
+    "totalCompleted": 7
+  }
+}
+```
+
+Errores previstos: `400` si `availableMinutes` está fuera de 3–30, `503` si no
+hay `GEMINI_API_KEY` configurada y `502` si el proveedor falla o devuelve una
+respuesta inválida. La clave se obtiene en <https://aistudio.google.com/apikey>.
 
 ---
 
