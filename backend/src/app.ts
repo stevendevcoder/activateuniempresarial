@@ -19,6 +19,7 @@ import telemetryRoutes from "./modules/telemetry/infrastructure/http/telemetry.r
 import privacyRoutes from "./modules/privacy/infrastructure/http/privacy.routes";
 import pushRoutes from "./modules/push/infrastructure/http/push.routes";
 import mePrivacyRoutes from "./modules/privacy/infrastructure/http/me-privacy.routes";
+import aiRoutes from "./modules/ai/infrastructure/http/ai.routes";
 
 class App {
     private app: express.Application;
@@ -75,6 +76,7 @@ class App {
         this.app.use("/api", mePrivacyRoutes);
         this.app.use("/api/privacy", privacyRoutes);
         this.app.use("/api/push", pushRoutes);
+        this.app.use("/api/ai", aiRoutes);
     }
 
     private errorHandlers(): void {

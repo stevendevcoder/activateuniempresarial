@@ -27,6 +27,8 @@ export type ReturnEnvironmentVars = {
     VAPID_PUBLIC_KEY: string;
     VAPID_PRIVATE_KEY: string;
     VAPID_SUBJECT: string;
+    GEMINI_API_KEY: string;
+    GEMINI_MODEL: string;
 };
 
 type ValidationEnvironmentVars = {
@@ -61,6 +63,9 @@ function validateEnvVars(vars: NodeJS.ProcessEnv): ValidationEnvironmentVars {
         VAPID_PUBLIC_KEY: joi.string().allow("").default(""),
         VAPID_PRIVATE_KEY: joi.string().allow("").default(""),
         VAPID_SUBJECT: joi.string().allow("").default("mailto:admin@pausas.com"),
+        // Opcional: el endpoint de IA responde 503 si no se ha configurado.
+        GEMINI_API_KEY: joi.string().allow("").default(""),
+        GEMINI_MODEL: joi.string().default("gemini-3.8-flash"),
     }).unknown(true);
 
     const { error, value } = envSchema.validate(vars);
@@ -99,6 +104,8 @@ const loadEnvVars = (): ReturnEnvironmentVars => {
         VAPID_PUBLIC_KEY: value.VAPID_PUBLIC_KEY,
         VAPID_PRIVATE_KEY: value.VAPID_PRIVATE_KEY,
         VAPID_SUBJECT: value.VAPID_SUBJECT,
+        GEMINI_API_KEY: value.GEMINI_API_KEY,
+        GEMINI_MODEL: value.GEMINI_MODEL,
     };
 };
 
