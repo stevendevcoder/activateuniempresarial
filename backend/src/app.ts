@@ -19,6 +19,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import envs from "./config/environment-vars";
 import { AppDataSource } from "./config/data-base";
+import { redisStatus } from "./config/redis";
 import { ensureUploadDir, ensureAvatarUploadDir, AVATAR_UPLOAD_DIR } from "./config/media";
 import { globalLimiter } from "./middlewares/rate-limit.middleware";
 import { notFoundHandler, errorHandler } from "./middlewares/error.middleware";
@@ -113,9 +114,10 @@ class App {
         this.app.get("/api/health", async (_req: Request, res: Response) => {
             try {
                 await AppDataSource.query("SELECT 1");
-                res.status(200).json({ status: "ok", db: "connected" });
+                // `redis` es informativo: la caché puede estar caída sin que la API lo esté.
+                res.status(200).json({ status: "ok", db: "connected", redis: redisStatus() });
             } catch {
-                res.status(503).json({ status: "error", db: "unreachable" });
+                res.status(503).json({ status: "error", db: "unreachable", redis: redisStatus() });
             }
         });
 

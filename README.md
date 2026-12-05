@@ -165,6 +165,7 @@ Nunca se sube el `.env` al repositorio. Usa `.env.example` como plantilla.
 | `APP_TIMEZONE` | Zona horaria (default: America/Bogota) |
 | `GEMINI_API_KEY` | Clave de Google AI Studio para las recomendaciones con IA. Si falta, el backend arranca igual y el endpoint responde 503 |
 | `GEMINI_MODEL` | Modelo de Gemini a usar (default: `gemini-3.8-flash`) |
+| `REDIS_URL` | Conexión a Redis para caché (ej. `redis://localhost:6379`). Si está vacía, la app funciona sin caché |
 
 ---
 
@@ -202,6 +203,19 @@ Respuesta:
 Errores previstos: `400` si `availableMinutes` está fuera de 3–30, `503` si no
 hay `GEMINI_API_KEY` configurada y `502` si el proveedor falla o devuelve una
 respuesta inválida. La clave se obtiene en <https://aistudio.google.com/apikey>.
+
+Las recomendaciones se cachean en **Redis** durante 5 minutos por usuario y
+duración (`ai:recommendation:<id>:<minutos>`), para no gastar cuota ni latencia
+repitiendo la misma consulta. La respuesta trae `cached: true` cuando vino de la
+caché. Redis es opcional: si no está disponible, todo funciona igual pero sin
+caché, y `/api/health` lo informa en el campo `redis`
+(`connected`, `disabled` o `unavailable`).
+
+Para levantarlo en local:
+
+```bash
+docker compose up -d redis
+```
 
 ---
 

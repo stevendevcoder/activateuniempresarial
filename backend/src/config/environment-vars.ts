@@ -28,6 +28,7 @@ export type ReturnEnvironmentVars = {
     CONSENT_REQUIRED: boolean;
     GEMINI_API_KEY: string;
     GEMINI_MODEL: string;
+    REDIS_URL: string;
 };
 
 /**
@@ -67,6 +68,8 @@ function validateEnvVars(vars: NodeJS.ProcessEnv): ValidationEnvironmentVars {
         // debe arrancar sin ella y responder 503 solo al pedir una recomendación.
         GEMINI_API_KEY: joi.string().allow("").default(""),
         GEMINI_MODEL: joi.string().default("gemini-3.8-flash"),
+        // Redis (EP18). Opcional: sin URL la aplicación funciona igual, sin caché.
+        REDIS_URL: joi.string().allow("").default(""),
     }).unknown(true);
 
     const { error, value } = envSchema.validate(vars);
@@ -102,6 +105,7 @@ const loadEnvVars = (): ReturnEnvironmentVars => {
         CONSENT_REQUIRED: value.CONSENT_REQUIRED,
         GEMINI_API_KEY: value.GEMINI_API_KEY,
         GEMINI_MODEL: value.GEMINI_MODEL,
+        REDIS_URL: value.REDIS_URL,
     };
 };
 

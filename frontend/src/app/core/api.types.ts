@@ -290,6 +290,8 @@ export interface AiRecommendation {
   durationMinutes: number;
   reason: string;
   source: 'gemini';
+  /** true si el backend la sirvió desde Redis en lugar de consultar al modelo. */
+  cached: boolean;
   context: {
     areaName: string | null;
     availableMinutes: number;
