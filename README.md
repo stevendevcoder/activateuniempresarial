@@ -79,6 +79,15 @@ copy .env.docker.example .env
 docker compose up --build
 ```
 
+Para activar las notificaciones push, genera una vez las claves VAPID y pega los tres valores en el archivo local `.env` antes de levantar o reconstruir el servicio. Estas claves identifican a la aplicación; no se versionan ni se comparten con el frontend.
+
+```bash
+npx web-push generate-vapid-keys
+docker compose up -d --build backend frontend
+```
+
+Luego inicia sesión en `http://localhost:8080` y acepta el permiso del navegador al elegir **Activar**. En `localhost`, Chrome y Edge permiten el uso de service workers necesario para esta función.
+
 La aplicación queda disponible en `http://localhost:8080`. El frontend (Nginx) es el único componente público; redirige `/api` a la API Node.js, y PostgreSQL permanece accesible para desarrollo en el puerto definido por `POSTGRES_PORT` (por defecto, `5433`).
 
 Para abrir pgAdmin de forma opcional:
