@@ -62,13 +62,32 @@ Cada módulo del backend sigue arquitectura en capas: `routes` → `controller` 
 
 ## Requisitos previos
 
-- Node.js 20 o superior
+- Node.js 22 o superior para el backend (Vitest 5 requiere Node 22)
 - Docker Desktop (o PostgreSQL 16 instalado localmente)
 - Angular CLI: `npm install -g @angular/cli`
 
 ---
 
 ## Puesta en marcha
+
+### Docker Compose
+
+La forma recomendada de ejecutar el sistema completo es con Docker Desktop:
+
+```bash
+copy .env.docker.example .env
+docker compose up --build
+```
+
+La aplicación queda disponible en `http://localhost:8080`. El frontend (Nginx) es el único componente público; redirige `/api` a la API Node.js, y PostgreSQL permanece accesible para desarrollo en el puerto definido por `POSTGRES_PORT` (por defecto, `5433`).
+
+Para abrir pgAdmin de forma opcional:
+
+```bash
+docker compose --profile tools up -d pgadmin
+```
+
+No se deben versionar las claves de `.env`. Para detener los servicios sin borrar la información de PostgreSQL: `docker compose down`.
 
 ### 1. Clonar
 
