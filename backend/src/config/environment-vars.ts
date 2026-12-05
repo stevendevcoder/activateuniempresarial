@@ -30,6 +30,7 @@ export type ReturnEnvironmentVars = {
     GEMINI_MODEL: string;
     REDIS_URL: string;
     FRONTEND_URL: string;
+    FIREBASE_PROJECT_ID: string;
 };
 
 /**
@@ -73,6 +74,9 @@ function validateEnvVars(vars: NodeJS.ProcessEnv): ValidationEnvironmentVars {
         REDIS_URL: joi.string().allow("").default(""),
         // Origen público del frontend, usado para armar enlaces compartibles (QR).
         FRONTEND_URL: joi.string().uri().default("http://localhost:4200"),
+        // Proyecto de Firebase que emite los ID tokens de autenticación.
+        // Vacío = el login con Firebase responde 503.
+        FIREBASE_PROJECT_ID: joi.string().allow("").default(""),
     }).unknown(true);
 
     const { error, value } = envSchema.validate(vars);
@@ -110,6 +114,7 @@ const loadEnvVars = (): ReturnEnvironmentVars => {
         GEMINI_MODEL: value.GEMINI_MODEL,
         REDIS_URL: value.REDIS_URL,
         FRONTEND_URL: value.FRONTEND_URL,
+        FIREBASE_PROJECT_ID: value.FIREBASE_PROJECT_ID,
     };
 };
 

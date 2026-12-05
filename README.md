@@ -167,6 +167,7 @@ Nunca se sube el `.env` al repositorio. Usa `.env.example` como plantilla.
 | `GEMINI_MODEL` | Modelo de Gemini a usar (default: `gemini-3.8-flash`) |
 | `REDIS_URL` | Conexión a Redis para caché (ej. `redis://localhost:6379`). Si está vacía, la app funciona sin caché |
 | `FRONTEND_URL` | Origen público del frontend, usado para armar enlaces compartibles (default: `http://localhost:4200`) |
+| `FIREBASE_PROJECT_ID` | Proyecto de Firebase que emite los ID tokens del login con Google. Vacío desactiva ese login |
 
 ---
 
@@ -241,6 +242,25 @@ codificado. La URL se arma con `FRONTEND_URL`. En la app se muestra desde el
 detalle de una rutina con el botón **Compartir por QR**, y la pantalla
 `/app/escanear` lo lee con la cámara del dispositivo (con `jsqr`, sin enviar la
 imagen a ningún servidor).
+
+---
+
+## Login con Google (Firebase)
+
+La pantalla de login ofrece **Continuar con Google**. El flujo es:
+
+1. Firebase Authentication (SDK web) autentica al usuario y devuelve un **ID token**.
+2. El frontend lo envía a `POST /api/login/firebase`.
+3. El backend verifica firma, emisor y audiencia contra las claves públicas de
+   Google (JWKS) y busca el correo en la tabla local de usuarios.
+4. Si el usuario existe y está activo, responde el **JWT de la app** con su rol y permisos.
+
+No se crean usuarios automáticamente: un correo nuevo en Firebase no obtiene acceso
+hasta que un administrador lo registre en el sistema.
+
+Requisitos: `FIREBASE_PROJECT_ID` en el `.env` del backend y el proveedor **Google**
+habilitado en la consola de Firebase. El `apiKey` web del frontend es público por
+diseño; la seguridad la dan las reglas de Firebase y los dominios autorizados.
 
 ---
 
