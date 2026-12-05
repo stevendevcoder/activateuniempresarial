@@ -7,6 +7,8 @@ export interface TelemetryEventData {
     idArea: number | null;
     type: TelemetryEventType;
     reason: string | null;
+    latitude: number | null;
+    longitude: number | null;
     occurredAt: Date;
 }
 
@@ -42,10 +44,13 @@ const eventSchema = joi
                     "any.required": "La cancelación requiere un motivo",
                 }),
             }),
+        latitude: joi.number().min(-90).max(90).precision(3).allow(null),
+        longitude: joi.number().min(-180).max(180).precision(3).allow(null),
         occurredAt: joi.string().isoDate().optional().messages({
             "string.isoDate": "La marca de tiempo debe estar en formato ISO 8601",
         }),
     })
+    .and("latitude", "longitude")
     .unknown(false);
 
 function toEventData(value: any): TelemetryEventData {
@@ -55,6 +60,8 @@ function toEventData(value: any): TelemetryEventData {
         idArea: value.idArea,
         type: value.type,
         reason: value.reason ?? null,
+        latitude: value.latitude ?? null,
+        longitude: value.longitude ?? null,
         occurredAt: value.occurredAt ? new Date(value.occurredAt) : new Date(),
     };
 }

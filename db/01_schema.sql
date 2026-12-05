@@ -176,9 +176,15 @@ CREATE TABLE IF NOT EXISTS users.pausa_event (
     id_area           INTEGER REFERENCES users.area(id_area),
     event_type        INTEGER NOT NULL,
     reason            VARCHAR(255),
+    latitude          DOUBLE PRECISION,
+    longitude         DOUBLE PRECISION,
     occurred_at       TIMESTAMP NOT NULL,
     created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE users.pausa_event
+    ADD CONSTRAINT chk_pausa_event_latitude CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+    ADD CONSTRAINT chk_pausa_event_longitude CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180);
 
 CREATE INDEX IF NOT EXISTS idx_pausa_event_user ON users.pausa_event(id_user);
 CREATE INDEX IF NOT EXISTS idx_pausa_event_occurred ON users.pausa_event(occurred_at);

@@ -17,6 +17,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   dnd: false,
   reminders: true,
   visualRest: true,
+  approximateLocation: false,
 };
 
 @Injectable({ providedIn: 'root' })

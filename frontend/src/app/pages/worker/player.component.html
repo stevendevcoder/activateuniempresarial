@@ -42,6 +42,9 @@
         <div class="h-full rounded-full bg-gradient-to-r from-rose-400 to-brand-400 transition-all duration-500"
           [style.width.%]="progress()"></div>
       </div>
+      @if (locationNotice()) {
+        <p class="mt-2 text-[11px] text-emerald-200">{{ locationNotice() }}</p>
+      }
     }
     </div>
   </header>
