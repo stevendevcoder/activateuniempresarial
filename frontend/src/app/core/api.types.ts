@@ -284,8 +284,7 @@ export interface ConsentStatus {
   revokedAt: string | null;
 }
 
-/** Recomendación de pausa generada por IA (EP17). */
-export interface AiRecommendation {
+/** Recomendación de pausa generada por IA (EP17). */export interface AiRecommendation {
   routineType: string;
   durationMinutes: number;
   reason: string;
@@ -298,4 +297,12 @@ export interface AiRecommendation {
     completedLast7Days: number;
     totalCompleted: number;
   };
+}
+
+/** QR generado por el backend para compartir un recurso (EP19). */
+export interface QrPayload {
+  /** Texto exacto codificado en el QR (un enlace del frontend). */
+  text: string;
+  /** Imagen PNG en base64, lista para un `<img [src]>`. */
+  dataUrl: string;
 }

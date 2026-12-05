@@ -166,6 +166,7 @@ Nunca se sube el `.env` al repositorio. Usa `.env.example` como plantilla.
 | `GEMINI_API_KEY` | Clave de Google AI Studio para las recomendaciones con IA. Si falta, el backend arranca igual y el endpoint responde 503 |
 | `GEMINI_MODEL` | Modelo de Gemini a usar (default: `gemini-3.8-flash`) |
 | `REDIS_URL` | Conexión a Redis para caché (ej. `redis://localhost:6379`). Si está vacía, la app funciona sin caché |
+| `FRONTEND_URL` | Origen público del frontend, usado para armar enlaces compartibles (default: `http://localhost:4200`) |
 
 ---
 
@@ -216,6 +217,28 @@ Para levantarlo en local:
 ```bash
 docker compose up -d redis
 ```
+
+---
+
+## Códigos QR
+
+`GET /api/qr/routine/:id` devuelve el QR de una rutina para abrirla en el celular.
+Requiere el permiso `routines:read` (lo tiene el Trabajador).
+
+```bash
+curl http://localhost:3000/api/qr/routine/3 -H "Authorization: Bearer <token>"
+```
+
+```json
+{
+  "text": "http://localhost:4200/app/rutinas/3",
+  "dataUrl": "data:image/png;base64,iVBORw0KGgo..."
+}
+```
+
+`dataUrl` es la imagen PNG lista para un `<img [src]>` y `text` es el enlace exacto
+codificado. La URL se arma con `FRONTEND_URL`. En la app se muestra desde el
+detalle de una rutina con el botón **Compartir por QR**.
 
 ---
 

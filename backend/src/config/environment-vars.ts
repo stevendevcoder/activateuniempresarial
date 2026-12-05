@@ -29,6 +29,7 @@ export type ReturnEnvironmentVars = {
     GEMINI_API_KEY: string;
     GEMINI_MODEL: string;
     REDIS_URL: string;
+    FRONTEND_URL: string;
 };
 
 /**
@@ -70,6 +71,8 @@ function validateEnvVars(vars: NodeJS.ProcessEnv): ValidationEnvironmentVars {
         GEMINI_MODEL: joi.string().default("gemini-3.8-flash"),
         // Redis (EP18). Opcional: sin URL la aplicación funciona igual, sin caché.
         REDIS_URL: joi.string().allow("").default(""),
+        // Origen público del frontend, usado para armar enlaces compartibles (QR).
+        FRONTEND_URL: joi.string().uri().default("http://localhost:4200"),
     }).unknown(true);
 
     const { error, value } = envSchema.validate(vars);
@@ -106,6 +109,7 @@ const loadEnvVars = (): ReturnEnvironmentVars => {
         GEMINI_API_KEY: value.GEMINI_API_KEY,
         GEMINI_MODEL: value.GEMINI_MODEL,
         REDIS_URL: value.REDIS_URL,
+        FRONTEND_URL: value.FRONTEND_URL,
     };
 };
 

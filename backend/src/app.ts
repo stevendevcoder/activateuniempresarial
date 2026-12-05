@@ -38,6 +38,7 @@ import telemetryRoutes from "./modules/telemetry/infrastructure/http/telemetry.r
 import privacyRoutes from "./modules/privacy/infrastructure/http/privacy.routes";
 import mePrivacyRoutes from "./modules/privacy/infrastructure/http/me-privacy.routes";
 import aiRoutes from "./modules/ai/infrastructure/http/ai.routes";
+import qrRoutes from "./modules/qr/infrastructure/http/qr.routes";
 
 /**
  * Envoltura de la configuración de Express. Existe para separar en métodos
@@ -140,6 +141,8 @@ class App {
         this.app.use("/api/privacy", privacyRoutes);
         // Recomendaciones de pausas con IA (`/recommendation`).
         this.app.use("/api/ai", aiRoutes);
+        // Códigos QR de recursos compartibles (`/routine/:id`).
+        this.app.use("/api/qr", qrRoutes);
     }
 
     /**
