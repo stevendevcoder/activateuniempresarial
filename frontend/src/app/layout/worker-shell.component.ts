@@ -1,9 +1,11 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
+import { PausaDuePush, PausaStreamService } from '../core/services/pausa-stream.service';
 import { PausasService } from '../core/services/pausas.service';
 import { ReminderService } from '../core/services/reminder.service';
 import { RutinasService } from '../core/services/rutinas.service';
+import { localTime, toMeridiem } from '../core/utils';
 import { AvatarComponent, avatarKind } from '../shared/avatar.component';
 import { IconComponent } from '../shared/icon.component';
 
@@ -24,6 +26,7 @@ export const WORKER_NAV: WorkerNavItem[] = [
   { path: '/app/pausas', label: 'Mis pausas', icon: 'clock', description: 'Línea de tiempo del día', mobile: true },
   { path: '/app/pausas/historial', label: 'Historial', icon: 'calendar', description: 'Cumplimiento semanal' },
   { path: '/app/rutinas', label: 'Rutinas', icon: 'activity', description: 'Ejercicios guiados', mobile: true },
+  { path: '/app/escanear', label: 'Escanear QR', icon: 'camera', description: 'Abrir una rutina con el código' },
   { path: '/app/notificaciones', label: 'Notificaciones', icon: 'bell', description: 'Avisos y recordatorios', badge: true },
   { path: '/app/perfil', label: 'Perfil', icon: 'user', description: 'Preferencias y privacidad', mobile: true },
 ];
@@ -180,6 +183,7 @@ export class WorkerShellComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly rutinas = inject(RutinasService);
   private readonly reminders = inject(ReminderService);
+  private readonly stream = inject(PausaStreamService);
   readonly auth = inject(AuthService);
   readonly pausas = inject(PausasService);
 
@@ -191,6 +195,8 @@ export class WorkerShellComponent implements OnInit, OnDestroy {
   readonly unread = computed(() => this.pausas.unreadCount());
   /** Pestaña activa de la barra inferior (RouterLinkActive solo informa los cambios a `true`). */
   readonly activePath = signal<string | null>(null);
+  /** Libera la suscripción al canal SSE al destruir el shell. */
+  private unsubscribeStream: (() => void) | null = null;
 
   ngOnInit(): void {
     this.rutinas.load();
@@ -200,10 +206,29 @@ export class WorkerShellComponent implements OnInit, OnDestroy {
       error: () => this.pausas.load(),
     });
     this.reminders.start();
+
+    // El servidor empuja el aviso en el instante en que vence el cupo; el sondeo de
+    // ReminderService sigue siendo la red de seguridad si la pestaña estuvo cerrada.
+    this.unsubscribeStream = this.stream.onPausaDue((push) => this.onPausaDue(push));
+    this.stream.start();
   }
 
   ngOnDestroy(): void {
     this.reminders.stop();
+    this.stream.stop();
+    this.unsubscribeStream?.();
+  }
+
+  private onPausaDue(push: PausaDuePush): void {
+    // El cupo recién vencido tiene que aparecer en la jornada y en el panel de avisos.
+    this.pausas.load();
+
+    const slot = localTime(push.scheduledAt);
+    const area = push.areaName ?? this.auth.user()?.area;
+    this.reminders.push(
+      slot,
+      `Pausa programada para las ${toMeridiem(slot)}${area ? ` · ${area}` : ''}.`,
+    );
   }
 
   /** Durante la pausa activa no hay chrome: la pantalla es inmersiva a pantalla completa. */

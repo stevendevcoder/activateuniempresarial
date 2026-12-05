@@ -238,7 +238,9 @@ curl http://localhost:3000/api/qr/routine/3 -H "Authorization: Bearer <token>"
 
 `dataUrl` es la imagen PNG lista para un `<img [src]>` y `text` es el enlace exacto
 codificado. La URL se arma con `FRONTEND_URL`. En la app se muestra desde el
-detalle de una rutina con el botón **Compartir por QR**.
+detalle de una rutina con el botón **Compartir por QR**, y la pantalla
+`/app/escanear` lo lee con la cámara del dispositivo (con `jsqr`, sin enviar la
+imagen a ningún servidor).
 
 ---
 

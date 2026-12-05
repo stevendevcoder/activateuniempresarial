@@ -41,6 +41,10 @@ export const routes: Routes = [
           import('./pages/worker/rutina-detalle.component').then((m) => m.RutinaDetalleComponent),
       },
       {
+        path: 'escanear',
+        loadComponent: () => import('./pages/worker/scanner.component').then((m) => m.ScannerComponent),
+      },
+      {
         path: 'perfil',
         loadComponent: () => import('./pages/worker/perfil.component').then((m) => m.PerfilComponent),
       },
