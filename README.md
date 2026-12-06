@@ -28,7 +28,7 @@ Proyecto académico — Uniempresarial, promoción 16B.
 | Capa | Tecnología |
 |---|---|
 | Frontend | Angular 19 + Tailwind CSS v4 |
-| Móvil | Capacitor 7 (Android) |
+| Móvil | Ionic + Capacitor 8 (Android) |
 | Backend | Node.js 20 + Express 5 + TypeORM |
 | Base de datos | PostgreSQL 16 |
 | Autenticación | JWT + bcrypt |
@@ -97,6 +97,20 @@ docker compose --profile tools up -d pgadmin
 ```
 
 No se deben versionar las claves de `.env`. Para detener los servicios sin borrar la información de PostgreSQL: `docker compose down`.
+
+### Android con Capacitor
+
+El proyecto Android se encuentra en `frontend/android` e integra los plugins oficiales de cámara y geolocalización. Para compilar un APK de desarrollo:
+
+```bash
+cd frontend
+npm run build:mobile
+npx cap sync android
+cd android
+gradlew.bat assembleDebug
+```
+
+El APK se genera en `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. Se requiere Android Studio (SDK y JDK); no se versionan `android/local.properties`, APKs ni claves de firma.
 
 ### 1. Clonar
 

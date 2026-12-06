@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
 
 export interface ApproximateLocation {
   latitude: number;
@@ -10,22 +11,12 @@ export type LocationCapture =
   | { status: 'captured'; location: ApproximateLocation }
   | { status: 'denied' | 'unavailable' | 'unsupported' };
 
-interface NativePosition {
-  coords: { latitude: number; longitude: number };
-}
-
-interface NativeGeolocationPlugin {
-  getCurrentPosition(options?: { enableHighAccuracy?: boolean; timeout?: number; maximumAge?: number }): Promise<NativePosition>;
-}
-
 /**
- * Obtiene una ubicación puntual para una pausa. El bridge queda preparado para
- * `@capacitor/geolocation`; mientras se instala el plugin nativo usa el estándar web.
+ * Obtiene una ubicación puntual para una pausa mediante el plugin oficial en Android
+ * y la API estándar como alternativa en web.
  */
 @Injectable({ providedIn: 'root' })
 export class GeolocationService {
-  private readonly nativeGeolocation = registerPlugin<NativeGeolocationPlugin>('Geolocation');
-
   async captureApproximate(): Promise<LocationCapture> {
     if (Capacitor.isNativePlatform()) {
       const native = await this.captureNative();
@@ -36,7 +27,7 @@ export class GeolocationService {
 
   private async captureNative(): Promise<LocationCapture> {
     try {
-      const position = await this.nativeGeolocation.getCurrentPosition({
+      const position = await Geolocation.getCurrentPosition({
         enableHighAccuracy: false,
         timeout: 10_000,
         maximumAge: 300_000,

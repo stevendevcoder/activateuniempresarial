@@ -16,7 +16,7 @@ Permitir que un trabajador registre una ubicación aproximada al iniciar una pau
 
 1. El trabajador habilita “Ubicación aproximada al iniciar pausas” en Perfil.
 2. Al abrir el reproductor de una rutina, `GeolocationService` solicita una posición única.
-3. El servicio usa `@capacitor/geolocation` si corre en Capacitor y `navigator.geolocation` en web.
+3. El servicio usa el plugin oficial `@capacitor/geolocation` si corre en Capacitor y `navigator.geolocation` en web.
 4. El reproductor registra el evento de inicio existente y le adjunta la ubicación aproximada cuando está disponible.
 5. El backend valida los rangos de latitud/longitud y persiste los valores redondeados en `pausa_event`.
 
