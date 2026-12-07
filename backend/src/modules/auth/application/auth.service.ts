@@ -6,10 +6,11 @@
  */
 import jwt, { type JwtPayload, type Secret } from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 import envs from "../../../config/environment-vars";
 import { IUserRepository } from "../infrastructure/persistence/user.repository";
 import { IRoleRepository } from "../../roles/infrastructure/persistence/role.repository";
-import { ADMIN_ROLE_NAME } from "../../../config/permissions";
+import { ADMIN_ROLE_NAME, WORKER_ROLE_NAME } from "../../../config/permissions";
 
 /**
  * Claims que se firman dentro del token en el login. El JWT se firma pero NO se
@@ -96,20 +97,60 @@ export class AuthService {
      * Emite el JWT de la aplicación para un usuario cuya identidad ya fue
      * verificada por un proveedor externo (Firebase Authentication).
      *
-     * No se crean usuarios: el correo debe existir en la base local con estado
-     * activo. Así el rol y los permisos siguen viviendo en nuestra tabla y un
-     * usuario nuevo en Firebase no gana acceso por su cuenta.
+     * Si el correo no existe, se da de alta en el momento con el rol
+     * Trabajador y sin área. La cuenta queda sin contraseña utilizable: se
+     * guarda el hash de un valor aleatorio que nadie conoce, así que solo se
+     * puede entrar por Firebase.
      *
      * @param email - Correo ya verificado criptográficamente por el llamador.
-     * @throws Error("Credenciales Inválidas") si el usuario no existe o está inactivo.
+     * @param displayName - Nombre que informa el proveedor (opcional).
+     * @throws Error("Credenciales Inválidas") si el usuario existe pero está inactivo.
      */
-    async loginWithVerifiedEmail(email: string): Promise<string> {
-        const user = await this.userRepo.findByEmail(email);
-        if (!user || user.status !== 1) {
+    async loginWithVerifiedEmail(email: string, displayName: string | null = null): Promise<string> {
+        const user = (await this.userRepo.findByEmail(email)) ?? (await this.provision(email, displayName));
+
+        if (user.status !== 1) {
             throw new Error("Credenciales Inválidas");
         }
 
         return this.issueToken(user.id, user.email, user.idRole, user.idArea, user.roleName);
+    }
+
+    /**
+     * Alta automática de un usuario que llega por un proveedor externo.
+     * El rol es siempre Trabajador: un desconocido nunca entra como administrador.
+     */
+    private async provision(email: string, displayName: string | null) {
+        const workerRole = await this.roleRepo.findByName(WORKER_ROLE_NAME);
+        if (!workerRole) {
+            throw new Error("El rol Trabajador no existe");
+        }
+
+        // Contraseña imposible de adivinar: la cuenta solo se usa vía Firebase.
+        const unusablePassword = await bcrypt.hash(randomBytes(32).toString("hex"), envs.BCRYPT_ROUNDS);
+
+        try {
+            await this.userRepo.create({
+                name: displayName?.trim() || email.split("@")[0] || email,
+                email,
+                password: unusablePassword,
+                status: 1,
+                idRole: workerRole.id,
+                roleName: workerRole.name,
+                idArea: null,
+                areaName: null,
+                photo: null,
+            });
+        } catch {
+            // Dos primeros logins simultáneos pueden chocar con el UNIQUE del email:
+            // si otro ya lo creó, se sigue con esa fila.
+        }
+
+        const created = await this.userRepo.findByEmail(email);
+        if (!created) {
+            throw new Error("No se pudo crear el usuario");
+        }
+        return created;
     }
 
     /**

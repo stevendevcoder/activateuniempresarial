@@ -87,7 +87,7 @@ export class AuthController {
                 return res.status(403).json({ error: "El correo de Firebase no está verificado" });
             }
 
-            const token = await this.authService.loginWithVerifiedEmail(identity.email);
+            const token = await this.authService.loginWithVerifiedEmail(identity.email, identity.displayName);
             return res.status(200).json({ message: "Login éxito", token });
         } catch (error) {
             if (error instanceof AppError) {

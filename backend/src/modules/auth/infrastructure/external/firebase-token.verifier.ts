@@ -21,6 +21,8 @@ export interface FirebaseIdentity {
     uid: string;
     email: string;
     emailVerified: boolean;
+    /** Nombre visible de la cuenta (puede faltar). */
+    displayName: string | null;
 }
 
 /** Puerto de salida: lo que el resto del módulo necesita del verificador. */
@@ -66,6 +68,7 @@ export class GoogleFirebaseTokenVerifier implements FirebaseTokenVerifier {
                 uid: String(payload.sub ?? ""),
                 email,
                 emailVerified: payload.email_verified === true,
+                displayName: typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : null,
             };
         } catch (error) {
             if (error instanceof AppError) throw error;
