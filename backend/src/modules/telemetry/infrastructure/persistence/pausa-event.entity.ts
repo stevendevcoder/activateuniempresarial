@@ -34,6 +34,13 @@ export class PausaEvent {
     @Column({ type: "varchar", length: 255, nullable: true })
     reason!: string | null;
 
+    /** Coordenadas ya redondeadas por el cliente; no se guarda precisión, altitud ni ruta. */
+    @Column({ type: "double precision", nullable: true })
+    latitude!: number | null;
+
+    @Column({ type: "double precision", nullable: true })
+    longitude!: number | null;
+
     @Index()
     @Column({ type: "timestamp" })
     occurred_at!: Date;

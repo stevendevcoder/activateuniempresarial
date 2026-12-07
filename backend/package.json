@@ -7,17 +7,10 @@
     "dev": "nodemon --exec \"tsx src/index.ts\"",
     "build": "tsc -p .",
     "start": "node dist/index.js",
-<<<<<<< HEAD
     "migration:generate": "node --import tsx ./node_modules/typeorm/cli.js migration:generate src/migrations/migration -d src/config/data-source.ts",
     "migration:run": "node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/config/data-source.ts",
     "migration:revert": "node --import tsx ./node_modules/typeorm/cli.js migration:revert -d src/config/data-source.ts",
     "migration:show": "node --import tsx ./node_modules/typeorm/cli.js migration:show -d src/config/data-source.ts",
-=======
-    "migration:generate": "tsx ./node_modules/typeorm/cli.js migration:generate src/migrations/migration -d src/config/data-source.ts",
-    "migration:run": "tsx ./node_modules/typeorm/cli.js migration:run -d src/config/data-source.ts",
-    "migration:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/config/data-source.ts",
-    "migration:show": "tsx ./node_modules/typeorm/cli.js migration:show -d src/config/data-source.ts",
->>>>>>> 0f64f79e3c0646cdd3d284777bb27de0e1284db1
     "test": "vitest run"
   },
   "license": "ISC",
@@ -30,8 +23,10 @@
     "@types/node": "^24.9.2",
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.6",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
+    "newman": "^6.2.3",
     "nodemon": "^3.1.10",
     "supertest": "^7.2.2",
     "tsx": "^4.20.6",
@@ -39,7 +34,6 @@
     "vitest": "^5.0.1"
   },
   "dependencies": {
-    "@google/genai": "^3.7.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
@@ -47,6 +41,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.0",
     "joi": "^18.2.9",
+    "jose": "^6.2.19",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.13",
@@ -54,6 +49,8 @@
     "pg": "^8.16.3",
     "pino": "^10.3.1",
     "pino-http": "^11.0.0",
+    "qrcode": "^1.5.4",
+    "redis": "^5.12.5",
     "typeorm": "^0.3.31",
     "web-push": "^3.6.7"
   }

@@ -17,6 +17,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   dnd: false,
   reminders: true,
   visualRest: true,
+  approximateLocation: false,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -56,6 +57,20 @@ export class AuthService {
 
   resetPassword(token: string, password: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.api}/api/password/reset`, { token, password });
+  }
+
+  /**
+   * Canjea un ID token de Firebase por el JWT de la app.
+   * El backend verifica el token y solo emite el suyo si el correo existe
+   * localmente con estado activo.
+   */
+  loginWithFirebase(idToken: string): Observable<SessionUser> {
+    return this.http
+      .post<LoginResponse>(`${this.api}/api/login/firebase`, { idToken })
+      .pipe(
+        tap((res) => localStorage.setItem(TOKEN_KEY, res.token)),
+        switchMap(() => this.refreshProfile()),
+      );
   }
 
   /** Recarga los datos del usuario autenticado desde GET /api/me. */

@@ -9,6 +9,7 @@
 import { describe, it, expect } from "vitest";
 import {
     RecommendationService,
+    RecommendationCache,
     DEFAULT_AVAILABLE_MINUTES,
     MAX_AVAILABLE_MINUTES,
     MIN_AVAILABLE_MINUTES,
@@ -73,8 +74,20 @@ const areasStub = {
     }),
 } as unknown as AreaRepository;
 
-function buildService(captured: RecommendationContext[]) {
-    return new RecommendationService(fakeClient(captured), pausasStub, routineTypesStub, areasStub);
+function buildService(captured: RecommendationContext[], cache?: RecommendationCache) {
+    return new RecommendationService(fakeClient(captured), pausasStub, routineTypesStub, areasStub, cache);
+}
+
+/** Caché en memoria que imita el contrato de Redis (get/set con TTL ignorado). */
+function memoryCache(): RecommendationCache & { store: Map<string, string> } {
+    const store = new Map<string, string>();
+    return {
+        store,
+        get: async (key: string) => store.get(key) ?? null,
+        set: async (key: string, value: string) => {
+            store.set(key, value);
+        },
+    };
 }
 
 describe("RecommendationService", () => {
@@ -130,5 +143,33 @@ describe("RecommendationService", () => {
             statusCode: 409,
             code: "SIN_TIPOS_DE_RUTINA",
         });
+    });
+
+    it("reutiliza la recomendación cacheada sin volver a llamar al modelo", async () => {
+        const captured: RecommendationContext[] = [];
+        const cache = memoryCache();
+        const service = buildService(captured, cache);
+
+        const first = await service.recommend(user, 8);
+        const second = await service.recommend(user, 8);
+
+        // El modelo se consultó una sola vez: la segunda salió de la caché.
+        expect(captured).toHaveLength(1);
+        expect(first.cached).toBe(false);
+        expect(second.cached).toBe(true);
+        expect(second.routineType).toBe(first.routineType);
+        expect(cache.store.size).toBe(1);
+    });
+
+    it("no comparte caché entre duraciones distintas", async () => {
+        const captured: RecommendationContext[] = [];
+        const service = buildService(captured, memoryCache());
+
+        await service.recommend(user, 5);
+        await service.recommend(user, 10);
+
+        expect(captured).toHaveLength(2);
+        expect(captured[0].availableMinutes).toBe(5);
+        expect(captured[1].availableMinutes).toBe(10);
     });
 });

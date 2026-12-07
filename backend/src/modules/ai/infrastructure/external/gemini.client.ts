@@ -13,7 +13,6 @@
  *     de rutina se arma por petición para que el modelo no pueda inventar uno
  *     que no exista en la base.
  */
-import { GoogleGenAI, Type } from "@google/genai";
 import joi from "joi";
 import envs from "../../../../config/environment-vars";
 import { AppError } from "../../../../middlewares/error.middleware";
@@ -70,24 +69,6 @@ const recommendationSchema = joi.object({
  * El `enum` de `routineType` se construye con los tipos reales de la base: si
  * el catálogo está vacío, se degrada a texto libre para no enviar un enum vacío.
  */
-function buildResponseSchema(routineTypes: string[]) {
-    const routineTypeProperty =
-        routineTypes.length > 0
-            ? { type: Type.STRING, enum: routineTypes }
-            : { type: Type.STRING };
-
-    return {
-        type: Type.OBJECT,
-        properties: {
-            routineType: routineTypeProperty,
-            durationMinutes: { type: Type.INTEGER, minimum: 1, maximum: 60 },
-            reason: { type: Type.STRING },
-        },
-        required: ["routineType", "durationMinutes", "reason"],
-        propertyOrdering: ["routineType", "durationMinutes", "reason"],
-    };
-}
-
 /** Construye el mensaje de usuario con el contexto del trabajador en JSON. */
 function buildPrompt(context: RecommendationContext): string {
     return `Contexto del trabajador:
@@ -153,21 +134,26 @@ export class GeminiRecommendationClient implements RecommendationClient {
             );
         }
 
-        const ai = new GoogleGenAI({ apiKey });
-
         let raw: string | undefined;
         try {
-            const response = await ai.models.generateContent({
-                model: envs.GEMINI_MODEL,
-                contents: buildPrompt(context),
-                config: {
-                    systemInstruction: SYSTEM_INSTRUCTION,
-                    responseMimeType: "application/json",
-                    responseSchema: buildResponseSchema(context.availableRoutineTypes),
-                    temperature: 0.4,
-                },
+            // Se usa la API REST nativa para no acoplar el backend a una versión
+            // de SDK que exige Node 22. Node 20 ya incluye `fetch`.
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(envs.GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+                    contents: [{ parts: [{ text: buildPrompt(context) }] }],
+                    generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+                }),
             });
-            raw = response.text;
+            if (!response.ok) {
+                console.error("[ai] Gemini respondió", response.status);
+                throw new Error(`Gemini HTTP ${response.status}`);
+            }
+            const payload = (await response.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+            raw = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("");
         } catch (error) {
             // Se registra el detalle para diagnóstico, pero al cliente no se le
             // expone el error del proveedor (puede contener datos de la cuenta).

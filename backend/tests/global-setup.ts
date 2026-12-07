@@ -33,6 +33,9 @@ export default async function setup(): Promise<() => Promise<void>> {
     // dependa de si la máquina tiene una GEMINI_API_KEY en el entorno.
     process.env.GEMINI_API_KEY = "";
 
+    // Igual con Firebase: sin project id el canje responde 503 sin tocar la red.
+    process.env.FIREBASE_PROJECT_ID = "";
+
     // El esquema lo aplican las migraciones; la app arranca con `synchronize: false`.
     // Pero TypeORM necesita el esquema ANTES de crear su propia tabla `migrations`
     // dentro de él, y las migraciones son justamente las que lo crean. Ese círculo

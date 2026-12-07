@@ -9,6 +9,7 @@ import {
   PortalPause,
   PortalStats,
   PortalStreak,
+  QrPayload,
   Schedule,
 } from '../api.types';
 
@@ -49,6 +50,11 @@ export class PortalService {
     return this.http.get<ApiRoutine>(`${this.api}/routines/${id}`);
   }
 
+  /** QR para abrir una rutina en el celular escaneándolo desde el escritorio. */
+  getRoutineQr(id: number): Observable<QrPayload> {
+    return this.http.get<QrPayload>(`${this.api}/qr/routine/${id}`);
+  }
+
   getVideoBlob(id: number): Observable<Blob> {
     return this.http.get(`${this.api}/media/${id}/stream`, { responseType: 'blob' });
   }
@@ -66,6 +72,8 @@ export class PortalService {
     idPausa: number | null;
     idArea: number | null;
     reason?: string;
+    latitude?: number;
+    longitude?: number;
   }): Observable<{ message: string; eventId: number }> {
     return this.http.post<{ message: string; eventId: number }>(`${this.api}/telemetry/events`, payload);
   }

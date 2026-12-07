@@ -64,6 +64,8 @@ export class TelemetryService {
             idArea: data.idArea,
             type: data.type,
             reason: data.reason,
+            latitude: data.latitude,
+            longitude: data.longitude,
             occurredAt: data.occurredAt,
         };
 

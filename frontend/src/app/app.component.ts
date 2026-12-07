@@ -1,10 +1,10 @@
 import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
 import { DialogComponent } from './shared/dialog.component';
+import { IonApp, IonRouterOutlet } from '@ionic/angular';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, DialogComponent],
-  template: `<router-outlet /><app-dialog />`,
+  imports: [DialogComponent, IonApp, IonRouterOutlet],
+  template: `<ion-app><ion-router-outlet /><app-dialog /></ion-app>`,
 })
 export class AppComponent {}
