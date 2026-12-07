@@ -1,3 +1,14 @@
+# Integración continua (CI).
+#
+# Se ejecuta en cada pull request y en cada push a main/develop. Un cambio solo
+# se considera listo para integrarse si los tres jobs pasan:
+#
+#   backend  -> compila TypeScript y corre Vitest (unitarias + E2E) y la
+#               colección de Postman con Newman contra PostgreSQL y Redis reales.
+#   frontend -> build de producción de Angular/Ionic.
+#   android  -> sincroniza Capacitor y compila el APK de depuración.
+#
+# Si CI pasa en main, el workflow "CD" (cd.yml) publica los artefactos.
 name: CI
 
 on:
@@ -5,10 +16,21 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
+
+# Un push nuevo a la misma rama cancela la ejecución anterior que siga en curso.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   backend:
+    name: Backend · build y pruebas (Vitest + Newman)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -27,28 +49,45 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    # Valores solo para la base efímera del runner: no son credenciales reales.
+    env:
+      DATABASE_URL: postgres://pausas_admin:pausas_admin@localhost:5432/pausas_activas
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else
+      NODE_ENV: test
+      REDIS_URL: redis://localhost:6379
 
     steps:
       - uses: actions/checkout@v4
 
+      # Vitest 5 exige Node 22 o superior.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
       - run: npm ci
 
-      - run: npm run build
+      - name: Compilar TypeScript
+        run: npm run build
 
-      - run: npm test
-        env:
-          DATABASE_URL: postgres://pausas_admin:pausas_admin@localhost:5432/pausas_activas
-          JWT_SECRET: test-secret-for-ci
-          NODE_ENV: test
+      - name: Pruebas (unitarias, E2E y colección Postman/Newman)
+        run: npm test
 
   frontend:
+    name: Frontend · build de producción
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -58,10 +97,61 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
 
-      - run: npx ng build --configuration production
+      - name: Build de producción (Angular + Ionic)
+        run: npm run build:mobile
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/activate/browser
+          retention-days: 7
+
+  android:
+    name: Android · compilar APK (Capacitor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Capacitor 8 / Android Gradle Plugin requieren JDK 21.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+
+      - name: Build web para la app móvil
+        run: npm run build:mobile
+
+      - name: Sincronizar Capacitor con el proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar APK de depuración
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: activate-android-debug-apk
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

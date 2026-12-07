@@ -190,6 +190,37 @@ cd backend
 npm test
 ```
 
+`npm test` levanta la base de datos migrada y la API en el puerto 3999, y ejecuta las pruebas unitarias, las E2E y la colección de Postman (`backend/tests/postman`) con Newman. Requiere PostgreSQL (la variable `DATABASE_URL` debe apuntar a una base de pruebas).
+
+---
+
+## Integración y despliegue continuos (CI/CD)
+
+El pipeline vive en `.github/workflows/` y corre en GitHub Actions:
+
+```
+PR / push a main ──► CI (ci.yml) ──► ¿pasó en main? ──► CD (cd.yml)
+                     ├─ backend: build + Vitest + Newman      ├─ imágenes Docker → ghcr.io
+                     │  (PostgreSQL 16 y Redis 7 de servicio) ├─ release con el APK de Android
+                     ├─ frontend: build de producción         └─ redeploy en el hosting (opcional)
+                     └─ android: cap sync + APK de depuración
+```
+
+- **CI** se ejecuta en cada pull request y en cada push a `main`/`develop`. Si algún job falla, el PR no debería fusionarse.
+- **CD** arranca solo cuando CI termina bien sobre `main` (o a mano desde la pestaña *Actions* → *CD* → *Run workflow*). Publica:
+  - `ghcr.io/<owner>/activateuniempresarial-backend` y `-frontend`, con las etiquetas `latest` y el SHA del commit.
+  - Un *release* `v1.0.N` con el APK listo para instalar en Android.
+  - Si existe el secreto `DEPLOY_HOOK_URLS` (URLs de *deploy hook* de Render, Railway, etc., separadas por coma), dispara el redeploy del servidor.
+
+Configuración opcional en *Settings → Secrets and variables → Actions*:
+
+| Nombre | Tipo | Uso |
+|---|---|---|
+| `MOBILE_API_URL` | Variable | URL pública del backend que usará el APK (por ejemplo, `https://api.midominio.com`). |
+| `DEPLOY_HOOK_URLS` | Secreto | Deploy hooks del proveedor de hosting. |
+
+Las credenciales nunca se escriben en los workflows: en CI se usan valores desechables para la base efímera del runner y el resto llega por secretos.
+
 ---
 
 ## Variables de entorno

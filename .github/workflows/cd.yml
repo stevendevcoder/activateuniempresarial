@@ -1,0 +1,175 @@
+# Despliegue continuo (CD).
+#
+# Arranca solo cuando el workflow "CI" termina con éxito para un push a main
+# (es decir, después de aprobar y fusionar un pull request), o a mano desde la
+# pestaña Actions. Publica tres cosas:
+#
+#   1. Imágenes Docker del backend y del frontend en GitHub Container Registry
+#      (ghcr.io/<owner>/<repo>-backend y -frontend), etiquetadas con `latest`
+#      y con el SHA del commit.
+#   2. Un release de GitHub con el APK de Android adjunto, listo para instalar.
+#   3. (Opcional) El despliegue en un servidor, si se configura el secreto
+#      DEPLOY_HOOK_URLS (por ejemplo, los "deploy hooks" de Render o Railway).
+#
+# Variables opcionales del repositorio (Settings > Secrets and variables > Actions):
+#   vars.MOBILE_API_URL    URL pública del backend para el APK (p. ej. https://api.midominio.com).
+#                          Sin ella, el APK usa rutas relativas /api.
+#   secrets.DEPLOY_HOOK_URLS  Una o varias URLs (separadas por coma) que disparan el
+#                          redeploy en el proveedor de hosting.
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# Nunca dos despliegues a la vez; el siguiente espera a que termine el anterior.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # crear releases
+  packages: write   # publicar imágenes en ghcr.io
+
+env:
+  # Commit que pasó CI (en ejecución manual, el último de la rama elegida).
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  docker-images:
+    name: Publicar imagen Docker · ${{ matrix.service }}
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        service: [backend, frontend]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ghcr.io exige el nombre de la imagen en minúsculas.
+      - name: Nombre de la imagen
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ env.DEPLOY_SHA }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.DEPLOY_SHA }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Resumen
+        run: |
+          echo "### Imagen publicada: ${{ matrix.service }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`docker pull ${{ steps.image.outputs.name }}:latest\`" >> "$GITHUB_STEP_SUMMARY"
+
+  android-release:
+    name: Publicar APK de Android
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+
+      # El APK no tiene un Nginx delante: necesita la URL absoluta del backend.
+      - name: Apuntar la app móvil al backend desplegado
+        if: vars.MOBILE_API_URL != ''
+        env:
+          MOBILE_API_URL: ${{ vars.MOBILE_API_URL }}
+        run: |
+          sed -i "s#apiUrl: ''#apiUrl: '${MOBILE_API_URL}'#" src/environments/environment.prod.ts
+          grep -n "apiUrl" src/environments/environment.prod.ts
+
+      - run: npm run build:mobile
+
+      - run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Crear release con el APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: v1.0.${{ github.run_number }}
+        run: |
+          APK="activate-${VERSION}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          gh release create "$VERSION" "$APK" \
+            --target "$DEPLOY_SHA" \
+            --title "ACTIVATE ${VERSION}" \
+            --notes "Build automática del commit ${DEPLOY_SHA} generada por el workflow CD tras pasar CI.
+
+          - APK de Android (debug) adjunto: instálalo en el teléfono habilitando *orígenes desconocidos*.
+          - Imágenes Docker: \`ghcr.io/${GITHUB_REPOSITORY,,}-backend:${DEPLOY_SHA}\` y \`ghcr.io/${GITHUB_REPOSITORY,,}-frontend:${DEPLOY_SHA}\`."
+          echo "### Release publicado: [${VERSION}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${VERSION})" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Desplegar en el servidor
+    needs: docker-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+
+    steps:
+      - name: Disparar el redeploy en el hosting
+        env:
+          DEPLOY_HOOK_URLS: ${{ secrets.DEPLOY_HOOK_URLS }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URLS" ]; then
+            echo "::notice::No hay DEPLOY_HOOK_URLS configurado: las imágenes quedaron publicadas en ghcr.io, pero no se redesplegó ningún servidor."
+            echo "Sin servidor configurado: imágenes publicadas en ghcr.io (ver jobs anteriores)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          IFS=',' read -ra HOOKS <<< "$DEPLOY_HOOK_URLS"
+          for hook in "${HOOKS[@]}"; do
+            curl --fail --silent --show-error --max-time 30 -X POST "$(echo "$hook" | xargs)" > /dev/null
+          done
+          echo "Redeploy disparado en ${#HOOKS[@]} servicio(s)." >> "$GITHUB_STEP_SUMMARY"
