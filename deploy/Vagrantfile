@@ -4,16 +4,26 @@
 # ACTIVATE Pausas Saludables — despliegue en 3 máquinas virtuales
 #
 #   db        Debian 12          192.168.56.10   PostgreSQL :5432  (solo acepta al backend)
-#   backend   Ubuntu 22.04       192.168.56.20   API Node.js :3000 (solo acepta al frontend)
+#   backend   Ubuntu 22.04       192.168.56.20   API Node.js :3000 + Redis local (solo acepta al frontend)
 #   frontend  CentOS Stream 9    192.168.56.30   Nginx :80         (Angular + proxy /api)
 #
 # Cada VM descarga el código con git clone desde GitHub. Para desplegar cambios nuevos:
 #   git push  ->  vagrant provision backend   (o frontend / db)
 #
 # Abrir la app en el anfitrión: http://localhost:8080
+#
+# Variables opcionales del anfitrión (se leen en `vagrant up` / `vagrant provision`):
+#   ACTIVATE_BRANCH       rama a desplegar (por defecto: main, la misma que publica el pipeline de CD)
+#   ACTIVATE_DB_PASSWORD  contraseña de PostgreSQL; si no se define se genera una aleatoria y se
+#                         guarda en deploy/.vagrant-secrets/db_password (ignorado por git)
+#   GEMINI_API_KEY        clave de Google Gemini para el recomendador de IA (opcional)
+#   FIREBASE_PROJECT_ID   proyecto de Firebase para el login con Google (opcional)
 
-REPO_URL = "https://github.com/stevendevcoder/activateuniempresarial.git"
-BRANCH   = "feature/videos-recuperacion-push"
+require "fileutils"
+require "securerandom"
+
+REPO_URL = ENV.fetch("ACTIVATE_REPO_URL", "https://github.com/stevendevcoder/activateuniempresarial.git")
+BRANCH   = ENV.fetch("ACTIVATE_BRANCH", "main")
 
 DB_IP       = "192.168.56.10"
 BACKEND_IP  = "192.168.56.20"
@@ -21,8 +31,20 @@ FRONTEND_IP = "192.168.56.30"
 
 DB_NAME      = "pausas_activas"
 DB_USER      = "pausas_admin"
-DB_PASSWORD  = "Pausas_Segura_2026"
 BACKEND_PORT = "3000"
+
+# La contraseña de la base nunca se escribe en el repositorio: se toma del entorno o se
+# genera una sola vez y se reutiliza en los siguientes `vagrant provision`.
+def db_password
+  return ENV["ACTIVATE_DB_PASSWORD"] unless ENV["ACTIVATE_DB_PASSWORD"].to_s.empty?
+  file = File.join(__dir__, ".vagrant-secrets", "db_password")
+  unless File.exist?(file)
+    FileUtils.mkdir_p(File.dirname(file))
+    File.write(file, SecureRandom.alphanumeric(24))
+  end
+  File.read(file).strip
+end
+DB_PASSWORD = db_password
 
 # --------------------------------------------------
 # Funciones comunes a las 3 máquinas
@@ -117,6 +139,8 @@ else
   "${PSQL[@]}" -f "$REPO_DIR/db/01_schema.sql"
   "${PSQL[@]}" -f "$REPO_DIR/db/02_seed.sql"
 fi
+# Migración idempotente (geolocalización aproximada de las pausas): se aplica en cada provisión
+"${PSQL[@]}" -f "$REPO_DIR/db/03_approximate_pause_location.sql"
 
 echo "==> [db] Firewall: SSH + PostgreSQL solo desde el backend"
 ufw default deny incoming
@@ -139,7 +163,14 @@ ensure_swap 1024
 
 echo "==> [backend] Instalando Node.js 22 y utilidades"
 apt-get update -y -qq
-apt-get install -y -qq curl ca-certificates git ufw postgresql-client
+apt-get install -y -qq curl ca-certificates git ufw postgresql-client redis-server
+
+echo "==> [backend] Redis local (caché de recomendaciones de IA), solo escucha en 127.0.0.1"
+sed -i 's/^#\?\s*bind .*/bind 127.0.0.1 ::1/' /etc/redis/redis.conf
+sed -i 's/^#\?\s*supervised .*/supervised systemd/' /etc/redis/redis.conf
+systemctl enable redis-server
+systemctl restart redis-server
+redis-cli ping
 if ! node -v 2>/dev/null | grep -q '^v22'; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y -qq nodejs
@@ -184,6 +215,9 @@ CONSENT_REQUIRED=false
 FRONTEND_URL=$FRONTEND_URL
 SMTP_HOST=
 VAPID_SUBJECT=mailto:admin@pausas.com
+REDIS_URL=redis://127.0.0.1:6379
+GEMINI_API_KEY=$GEMINI_API_KEY
+FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID
 ENV
 cat "$SECRETS" >> .env
 chown root:activate .env
@@ -203,8 +237,8 @@ echo "==> [backend] Registrando el servicio systemd"
 cat > /etc/systemd/system/activate-backend.service <<UNIT
 [Unit]
 Description=ACTIVATE Pausas Saludables - API
-After=network-online.target
-Wants=network-online.target
+After=network-online.target redis-server.service
+Wants=network-online.target redis-server.service
 
 [Service]
 User=activate
@@ -247,11 +281,11 @@ SHELL
 FRONTEND_SCRIPT = <<'SHELL'
 ensure_swap 2048
 
-echo "==> [frontend] Instalando Nginx, firewalld, git y Node.js 20"
+echo "==> [frontend] Instalando Nginx, firewalld, git y Node.js 22 (misma versión que el CI)"
 dnf install -y -q git nginx firewalld
-if ! node -v 2>/dev/null | grep -q '^v20'; then
-  { dnf module reset -y -q nodejs && dnf module enable -y -q nodejs:20 && dnf install -y -q nodejs npm; } \
-    || { curl -fsSL https://rpm.nodesource.com/setup_20.x | bash - && dnf install -y -q nodejs; }
+if ! node -v 2>/dev/null | grep -q '^v22'; then
+  { dnf module reset -y -q nodejs && dnf module enable -y -q nodejs:22 && dnf install -y -q nodejs npm; } \
+    || { curl -fsSL https://rpm.nodesource.com/setup_22.x | bash - && dnf install -y -q nodejs; }
 fi
 node -v
 
@@ -377,14 +411,16 @@ Vagrant.configure("2") do |config|
 
     backend.vm.provider "virtualbox" do |vb|
       vb.name = "lab-ubuntu-backend"
-      vb.memory = "1024"
+      vb.memory = "1536" # Node.js + Redis
       vb.cpus = 1
     end
 
     backend.vm.provision "shell", inline: COMMON + BACKEND_SCRIPT, env: repo_env.merge(
       "DB_HOST" => DB_IP, "DB_NAME" => DB_NAME, "DB_USER" => DB_USER, "DB_PASSWORD" => DB_PASSWORD,
       "BACKEND_PORT" => BACKEND_PORT, "FRONTEND_IP" => FRONTEND_IP,
-      "FRONTEND_URL" => "http://localhost:8080"
+      "FRONTEND_URL" => "http://localhost:8080",
+      "GEMINI_API_KEY" => ENV.fetch("GEMINI_API_KEY", ""),
+      "FIREBASE_PROJECT_ID" => ENV.fetch("FIREBASE_PROJECT_ID", "")
     )
   end
 

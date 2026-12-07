@@ -27,3 +27,6 @@ Thumbs.db
 .idea/
 # Vagrant
 .vagrant/
+
+# Secretos generados por deploy/Vagrantfile
+deploy/.vagrant-secrets/

@@ -10,3 +10,10 @@ npm-debug.log
 .DS_Store
 Thumbs.db
 .env
+
+# Reportes de pruebas
+/coverage
+/cypress/videos
+/cypress/screenshots
+/cypress/downloads
+cypress.env.json
