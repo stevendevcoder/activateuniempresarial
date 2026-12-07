@@ -1,0 +1,84 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/k6-carga.js
+        output: -
+
+     scenarios: (100.00%) 3 scenarios, 101 max VUs, 10m35s max duration (incl. graceful stop):
+              * carga_lectura: Up to 50 looping VUs for 3m20s over 5 stages (gracefulRampDown: 10s, exec: lectura, gracefulStop: 30s)
+              * limite_login: 1 iterations for each of 1 VUs (maxDuration: 10m0s, exec: abusoLogin, startTime: 5s, gracefulStop: 30s)
+              * pico: Up to 100 looping VUs for 50s over 3 stages (gracefulRampDown: 30s, exec: lectura, startTime: 3m40s, gracefulStop: 30s)
+
+
+[... líneas de progreso omitidas ...]
+  █ THRESHOLDS 
+
+    api_errors
+    ✓ 'rate<0.01' rate=0.00%
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{scenario:carga_lectura}
+    ✓ 'p(95)<800' p(95)=447.43ms
+    ✓ 'p(99)<1500' p(99)=632.14ms
+
+    http_req_duration{scenario:pico}
+    ✓ 'p(95)<2000' p(95)=891.4ms
+
+    http_req_failed{scenario:carga_lectura}
+    ✓ 'rate<0.01' rate=0.00%
+
+    login_429
+    ✓ 'count>=1' count=5
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 50982   188.033659/s
+    checks_succeeded...: 100.00% 50982 out of 50982
+    checks_failed......: 0.00%   0 out of 50982
+
+    ✓ setup: login admin 200
+    ✓ health 200
+    ✓ me 200
+    ✓ areas 200
+    ✓ routines 200
+    ✓ analytics_summary 200
+    ✓ schedules 200
+    ✓ index.html 200
+
+    CUSTOM
+    api_errors.....................: 0.00%  0 out of 43698
+    api_lectura_ms.................: avg=308ms    min=1.78ms   med=265.98ms max=1.11s    p(90)=650.57ms p(95)=793.9ms 
+    login_401......................: 10     0.036882/s
+    login_429......................: 5      0.018441/s
+
+    HTTP
+    http_req_duration..............: avg=264.03ms min=153.67µs med=228.44ms max=1.11s    p(90)=608.7ms  p(95)=754.24ms
+      { expected_response:true }...: avg=264.03ms min=153.67µs med=228.44ms max=1.11s    p(90)=608.7ms  p(95)=754.24ms
+      { scenario:carga_lectura }...: avg=196.05ms min=153.67µs med=196.22ms max=988.67ms p(90)=389.23ms p(95)=447.43ms
+      { scenario:pico }............: avg=402.48ms min=161.6µs  med=406.15ms max=1.11s    p(90)=814.01ms p(95)=891.4ms 
+    http_req_failed................: 0.00%  0 out of 50997
+      { scenario:carga_lectura }...: 0.00%  0 out of 34174
+    http_reqs......................: 50997  188.088982/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.45s    min=77.7ms   med=1.39s    max=2.12s    p(90)=1.89s    p(95)=1.91s   
+    iterations.....................: 7284   26.865113/s
+    vus............................: 3      min=0          max=100
+    vus_max........................: 101    min=101        max=101
+
+    NETWORK
+    data_received..................: 166 MB 612 kB/s
+    data_sent......................: 18 MB  66 kB/s
+
+
+
+

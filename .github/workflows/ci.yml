@@ -26,6 +26,10 @@ concurrency:
 permissions:
   contents: read
 
+# Cypress se ejecuta localmente contra el stack de Docker: en CI no se descarga su binario (~500 MB)
+env:
+  CYPRESS_INSTALL_BINARY: 0
+
 jobs:
   backend:
     name: Backend · build y pruebas (Vitest + Newman)
@@ -85,7 +89,7 @@ jobs:
         run: npm test
 
   frontend:
-    name: Frontend · build de producción
+    name: Frontend · pruebas unitarias y build de producción
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -102,6 +106,16 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
+
+      - name: Pruebas unitarias (Karma + Jasmine, Chrome headless, cobertura)
+        run: npm run test:ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/activate
+          retention-days: 7
 
       - name: Build de producción (Angular + Ionic)
         run: npm run build:mobile

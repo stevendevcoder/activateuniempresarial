@@ -35,6 +35,7 @@ permissions:
   packages: write   # publicar imágenes en ghcr.io
 
 env:
+  CYPRESS_INSTALL_BINARY: 0
   # Commit que pasó CI (en ejecución manual, el último de la rama elegida).
   DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
