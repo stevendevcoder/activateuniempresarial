@@ -31,6 +31,6 @@ describe("API con Postman/Newman", () => {
         expect(failures).toEqual([]);
 
         // Guarda mínima: si la colección quedara vacía, "sin fallas" no probaría nada.
-        expect(summary.run.stats?.requests?.total ?? 0).toBeGreaterThanOrEqual(12);
+        expect(summary.run.stats?.requests?.total ?? 0).toBeGreaterThanOrEqual(13);
     }, 120000);
 });

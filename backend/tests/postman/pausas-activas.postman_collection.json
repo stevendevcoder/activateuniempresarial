@@ -263,6 +263,45 @@
           }
         }
       ]
+    },
+    {
+      "name": "13 - IA responde una recomendacion",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"availableMinutes\": 10\n}" },
+        "url": "{{baseUrl}}/api/ai/recommendation"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// 200 si hay GEMINI_API_KEY; 503 si la IA no esta configurada (la suite no usa proveedores reales).",
+              "pm.test('responde 200 o 503', () => pm.expect([200, 503]).to.include(pm.response.code));",
+              "if (pm.response.code === 200) {",
+              "  const b = pm.response.json();",
+              "  pm.test('devuelve una recomendacion completa', () => {",
+              "    pm.expect(b.routineType).to.be.a('string').and.not.empty;",
+              "    pm.expect(b.durationMinutes).to.be.within(3, 30);",
+              "    pm.expect(b.reason).to.be.a('string').and.not.empty;",
+              "  });",
+              "  pm.test('el origen es gemini con contexto', () => {",
+              "    pm.expect(b.source).to.eql('gemini');",
+              "    pm.expect(b.context).to.be.an('object');",
+              "    pm.expect(b.context.availableMinutes).to.be.within(3, 30);",
+              "  });",
+              "} else {",
+              "  pm.test('503 explica que falta la clave', () => pm.expect(pm.response.json().code).to.eql('AI_NOT_CONFIGURED'));",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
