@@ -31,6 +31,7 @@ export const WORKER_NAV: WorkerNavItem[] = [
   { path: '/app/pausas', label: 'Mis pausas', icon: 'clock', description: 'Línea de tiempo del día', mobile: true },
   { path: '/app/pausas/historial', label: 'Historial', icon: 'calendar', description: 'Cumplimiento semanal' },
   { path: '/app/rutinas', label: 'Rutinas', icon: 'activity', description: 'Ejercicios guiados', mobile: true },
+  { path: '/app/escanear', label: 'Escanear QR', icon: 'camera', description: 'Abrir una rutina con el código' },
   { path: '/app/notificaciones', label: 'Notificaciones', icon: 'bell', description: 'Avisos y recordatorios', badge: true },
   { path: '/app/perfil', label: 'Perfil', icon: 'user', description: 'Preferencias y privacidad', mobile: true },
 ];
@@ -242,6 +243,8 @@ export class WorkerShellComponent implements OnInit, OnDestroy {
   readonly unread = computed(() => this.pausas.unreadCount());
   /** Pestaña activa de la barra inferior (RouterLinkActive solo informa los cambios a `true`). */
   readonly activePath = signal<string | null>(null);
+  /** Libera la suscripción al canal SSE al destruir el shell. */
+  private unsubscribeStream: (() => void) | null = null;
 
   ngOnInit(): void {
     this.rutinas.load();

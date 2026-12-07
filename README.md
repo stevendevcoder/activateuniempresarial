@@ -207,6 +207,9 @@ Nunca se sube el `.env` al repositorio. Usa `.env.example` como plantilla.
 | `APP_TIMEZONE` | Zona horaria (default: America/Bogota) |
 | `GEMINI_API_KEY` | Clave de Google AI Studio para las recomendaciones con IA. Si falta, el backend arranca igual y el endpoint responde 503 |
 | `GEMINI_MODEL` | Modelo de Gemini a usar (default: `gemini-3.8-flash`) |
+| `REDIS_URL` | Conexión a Redis para caché (ej. `redis://localhost:6379`). Si está vacía, la app funciona sin caché |
+| `FRONTEND_URL` | Origen público del frontend, usado para armar enlaces compartibles (default: `http://localhost:4200`) |
+| `FIREBASE_PROJECT_ID` | Proyecto de Firebase que emite los ID tokens del login con Google. Vacío desactiva ese login |
 
 ---
 
@@ -244,6 +247,62 @@ Respuesta:
 Errores previstos: `400` si `availableMinutes` está fuera de 3–30, `503` si no
 hay `GEMINI_API_KEY` configurada y `502` si el proveedor falla o devuelve una
 respuesta inválida. La clave se obtiene en <https://aistudio.google.com/apikey>.
+
+Las recomendaciones se cachean en **Redis** durante 5 minutos por usuario y
+duración (`ai:recommendation:<id>:<minutos>`), para no gastar cuota ni latencia
+repitiendo la misma consulta. La respuesta trae `cached: true` cuando vino de la
+caché. Redis es opcional: si no está disponible, todo funciona igual pero sin
+caché, y `/api/health` lo informa en el campo `redis`
+(`connected`, `disabled` o `unavailable`).
+
+Para levantarlo en local:
+
+```bash
+docker compose up -d redis
+```
+
+---
+
+## Códigos QR
+
+`GET /api/qr/routine/:id` devuelve el QR de una rutina para abrirla en el celular.
+Requiere el permiso `routines:read` (lo tiene el Trabajador).
+
+```bash
+curl http://localhost:3000/api/qr/routine/3 -H "Authorization: Bearer <token>"
+```
+
+```json
+{
+  "text": "http://localhost:4200/app/rutinas/3",
+  "dataUrl": "data:image/png;base64,iVBORw0KGgo..."
+}
+```
+
+`dataUrl` es la imagen PNG lista para un `<img [src]>` y `text` es el enlace exacto
+codificado. La URL se arma con `FRONTEND_URL`. En la app se muestra desde el
+detalle de una rutina con el botón **Compartir por QR**, y la pantalla
+`/app/escanear` lo lee con la cámara del dispositivo (con `jsqr`, sin enviar la
+imagen a ningún servidor).
+
+---
+
+## Login con Google (Firebase)
+
+La pantalla de login ofrece **Continuar con Google**. El flujo es:
+
+1. Firebase Authentication (SDK web) autentica al usuario y devuelve un **ID token**.
+2. El frontend lo envía a `POST /api/login/firebase`.
+3. El backend verifica firma, emisor y audiencia contra las claves públicas de
+   Google (JWKS) y busca el correo en la tabla local de usuarios.
+4. Si el usuario existe y está activo, responde el **JWT de la app** con su rol y permisos.
+
+No se crean usuarios automáticamente: un correo nuevo en Firebase no obtiene acceso
+hasta que un administrador lo registre en el sistema.
+
+Requisitos: `FIREBASE_PROJECT_ID` en el `.env` del backend y el proveedor **Google**
+habilitado en la consola de Firebase. El `apiKey` web del frontend es público por
+diseño; la seguridad la dan las reglas de Firebase y los dominios autorizados.
 
 ---
 

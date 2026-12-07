@@ -2,6 +2,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import envs from "./config/environment-vars";
 import { AppDataSource } from "./config/data-base";
+import { redisStatus } from "./config/redis";
 import { ensureUploadDir, ensureAvatarUploadDir, AVATAR_UPLOAD_DIR } from "./config/media";
 import { globalLimiter } from "./middlewares/rate-limit.middleware";
 import { notFoundHandler, errorHandler } from "./middlewares/error.middleware";
@@ -20,6 +21,7 @@ import privacyRoutes from "./modules/privacy/infrastructure/http/privacy.routes"
 import pushRoutes from "./modules/push/infrastructure/http/push.routes";
 import mePrivacyRoutes from "./modules/privacy/infrastructure/http/me-privacy.routes";
 import aiRoutes from "./modules/ai/infrastructure/http/ai.routes";
+import qrRoutes from "./modules/qr/infrastructure/http/qr.routes";
 
 class App {
     private app: express.Application;
@@ -57,9 +59,10 @@ class App {
         this.app.get("/api/health", async (_req: Request, res: Response) => {
             try {
                 await AppDataSource.query("SELECT 1");
-                res.status(200).json({ status: "ok", db: "connected" });
+                // `redis` es informativo: la caché puede estar caída sin que la API lo esté.
+                res.status(200).json({ status: "ok", db: "connected", redis: redisStatus() });
             } catch {
-                res.status(503).json({ status: "error", db: "unreachable" });
+                res.status(503).json({ status: "error", db: "unreachable", redis: redisStatus() });
             }
         });
         this.app.use("/api", authRoutes);
@@ -77,6 +80,8 @@ class App {
         this.app.use("/api/privacy", privacyRoutes);
         this.app.use("/api/push", pushRoutes);
         this.app.use("/api/ai", aiRoutes);
+        // Códigos QR de recursos compartibles (`/routine/:id`).
+        this.app.use("/api/qr", qrRoutes);
     }
 
     private errorHandlers(): void {

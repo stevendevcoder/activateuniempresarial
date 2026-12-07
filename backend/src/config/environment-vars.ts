@@ -29,6 +29,8 @@ export type ReturnEnvironmentVars = {
     VAPID_SUBJECT: string;
     GEMINI_API_KEY: string;
     GEMINI_MODEL: string;
+    REDIS_URL: string;
+    FIREBASE_PROJECT_ID: string;
 };
 
 type ValidationEnvironmentVars = {
@@ -66,6 +68,11 @@ function validateEnvVars(vars: NodeJS.ProcessEnv): ValidationEnvironmentVars {
         // Opcional: el endpoint de IA responde 503 si no se ha configurado.
         GEMINI_API_KEY: joi.string().allow("").default(""),
         GEMINI_MODEL: joi.string().default("gemini-3.8-flash"),
+        // Redis (EP18). Opcional: sin URL la aplicación funciona igual, sin caché.
+        REDIS_URL: joi.string().allow("").default(""),
+        // Proyecto de Firebase que emite los ID tokens de autenticación.
+        // Vacío = el login con Firebase responde 503.
+        FIREBASE_PROJECT_ID: joi.string().allow("").default(""),
     }).unknown(true);
 
     const { error, value } = envSchema.validate(vars);
@@ -106,6 +113,8 @@ const loadEnvVars = (): ReturnEnvironmentVars => {
         VAPID_SUBJECT: value.VAPID_SUBJECT,
         GEMINI_API_KEY: value.GEMINI_API_KEY,
         GEMINI_MODEL: value.GEMINI_MODEL,
+        REDIS_URL: value.REDIS_URL,
+        FIREBASE_PROJECT_ID: value.FIREBASE_PROJECT_ID,
     };
 };
 

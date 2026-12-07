@@ -22,6 +22,8 @@ export const MAX_AVAILABLE_MINUTES = 30;
 /** Recomendación enriquecida con el origen, para que el cliente sepa de dónde salió. */
 export interface RecommendationResult extends Recommendation {
     source: "gemini";
+    /** `true` si se sirvió desde Redis en lugar de llamar al modelo. */
+    cached: boolean;
     /** Contexto usado, útil para mostrar "por qué" en la interfaz y en la defensa. */
     context: {
         areaName: string | null;
@@ -31,12 +33,25 @@ export interface RecommendationResult extends Recommendation {
     };
 }
 
+/**
+ * Puerto de caché. La implementación real vive en `config/redis.ts`; en los
+ * tests se inyecta un doble en memoria. Opcional: sin caché todo sigue igual.
+ */
+export interface RecommendationCache {
+    get(key: string): Promise<string | null>;
+    set(key: string, value: string, ttlSeconds: number): Promise<void>;
+}
+
+/** Tiempo de vida de una recomendación cacheada, en segundos. */
+export const RECOMMENDATION_CACHE_TTL = 300;
+
 export class RecommendationService {
     constructor(
         private readonly client: RecommendationClient,
         private readonly pausas: PausaRepository,
         private readonly routineTypes: RoutineTypeRepository,
-        private readonly areas: AreaRepository
+        private readonly areas: AreaRepository,
+        private readonly cache?: RecommendationCache
     ) {}
 
     /**
@@ -46,6 +61,17 @@ export class RecommendationService {
      */
     async recommend(user: AuthUserPayload, availableMinutes: number = DEFAULT_AVAILABLE_MINUTES): Promise<RecommendationResult> {
         const minutes = this.clampMinutes(availableMinutes);
+        const cacheKey = `ai:recommendation:${user.id}:${minutes}`;
+
+        // Un acierto de caché evita la llamada al modelo (cuota y latencia).
+        const cached = await this.cache?.get(cacheKey);
+        if (cached) {
+            try {
+                return { ...(JSON.parse(cached) as RecommendationResult), cached: true };
+            } catch {
+                // Dato corrupto: se ignora y se regenera.
+            }
+        }
 
         // Solo se ofrecen rutinas activas: recomendar una inactiva sería un
         // enlace roto en la interfaz.
@@ -74,9 +100,10 @@ export class RecommendationService {
             availableRoutineTypes: types.map((type) => type.name),
         });
 
-        return {
+        const result: RecommendationResult = {
             ...recommendation,
             source: "gemini",
+            cached: false,
             context: {
                 areaName,
                 availableMinutes: minutes,
@@ -84,6 +111,9 @@ export class RecommendationService {
                 totalCompleted: stats.completadas,
             },
         };
+
+        await this.cache?.set(cacheKey, JSON.stringify(result), RECOMMENDATION_CACHE_TTL);
+        return result;
     }
 
     /** Normaliza los minutos al rango soportado para que el modelo no reciba valores absurdos. */
