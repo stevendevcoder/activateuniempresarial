@@ -270,6 +270,10 @@ export class WorkerShellComponent implements OnInit, OnDestroy {
       this.showPrompt.set(false);
     } else if (result === 'denied') {
       this.promptError.set('El navegador bloqueó las notificaciones. Puedes permitirlas en la configuración del sitio.');
+    } else if (result === 'server-disabled') {
+      this.promptError.set('Las notificaciones aún no están configuradas en el servidor. Inténtalo de nuevo en unos minutos.');
+    } else if (result === 'unsupported') {
+      this.promptError.set('Este navegador no admite notificaciones push. Prueba desde Chrome, Edge o la app instalada.');
     } else {
       this.promptError.set('No pudimos activar las notificaciones en este navegador. Inténtalo más tarde.');
     }

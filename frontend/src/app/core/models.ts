@@ -17,6 +17,8 @@ export interface Preferences {
   dnd: boolean;
   reminders: boolean;
   visualRest: boolean;
+  /** Consentimiento local: captura puntual y aproximada al iniciar una pausa. */
+  approximateLocation: boolean;
 }
 
 export type PauseKind = 'start' | 'active' | 'lunch';

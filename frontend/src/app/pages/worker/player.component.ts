@@ -5,6 +5,7 @@ import { Observable, of, switchMap } from 'rxjs';
 import { PortalPause, TELEMETRY_TYPE } from '../../core/api.types';
 import { Exercise, Routine } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
+import { GeolocationService } from '../../core/services/geolocation.service';
 import { PausasService } from '../../core/services/pausas.service';
 import { PortalService } from '../../core/services/portal.service';
 import { FREE_PAUSE_EXERCISES, RutinasService } from '../../core/services/rutinas.service';
@@ -38,6 +39,7 @@ export class PlayerComponent implements OnInit, OnDestroy {
   private readonly pausas = inject(PausasService);
   private readonly portal = inject(PortalService);
   private readonly auth = inject(AuthService);
+  private readonly geolocation = inject(GeolocationService);
 
   private readonly routineParam = this.route.snapshot.paramMap.get('id') ?? 'libre';
   private readonly slot = this.route.snapshot.queryParamMap.get('slot');
@@ -51,6 +53,7 @@ export class PlayerComponent implements OnInit, OnDestroy {
   readonly loadingVideo = signal(false);
   readonly error = signal('');
   readonly actionError = signal('');
+  readonly locationNotice = signal('');
   readonly busy = signal(false);
   readonly cancelling = signal(false);
   readonly postponed = signal(0);
@@ -136,9 +139,7 @@ export class PlayerComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (pausa) => {
           this.pausa = pausa;
-          this.portal
-            .sendEvent({ type: TELEMETRY_TYPE.INICIO, idPausa: pausa.id, idArea: pausa.idArea })
-            .subscribe({ error: () => undefined });
+          void this.registerStartEvent(pausa);
           this.phase.set('running');
           this.startExercise();
         },
@@ -252,6 +253,28 @@ export class PlayerComponent implements OnInit, OnDestroy {
         if (type === TELEMETRY_TYPE.FIN) this.startTimer();
       },
     });
+  }
+
+  private async registerStartEvent(pausa: PortalPause): Promise<void> {
+    const capture = this.auth.preferences().approximateLocation
+      ? await this.geolocation.captureApproximate()
+      : null;
+    const location = capture?.status === 'captured' ? capture.location : null;
+
+    this.portal
+      .sendEvent({
+        type: TELEMETRY_TYPE.INICIO,
+        idPausa: pausa.id,
+        idArea: pausa.idArea,
+        ...(location ?? {}),
+      })
+      .subscribe({
+        next: () => {
+          if (location) this.locationNotice.set('Ubicación aproximada registrada para esta pausa.');
+        },
+        // La telemetría y la ubicación nunca deben impedir que la pausa comience.
+        error: () => undefined,
+      });
   }
 
   private startExercise(): void {

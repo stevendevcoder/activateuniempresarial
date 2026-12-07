@@ -42,6 +42,13 @@ export class PerfilComponent {
     { key: 'dnd', label: 'Modo No Molestar', icon: 'moon', on: 'Activado', off: 'Desactivado' },
     { key: 'reminders', label: 'Recordatorios', icon: 'clock', on: 'Activados', off: 'Desactivados' },
     { key: 'visualRest', label: 'Descanso visual', icon: 'eye', on: 'Activado', off: 'Desactivado' },
+    {
+      key: 'approximateLocation',
+      label: 'Ubicación aproximada en pausas',
+      icon: 'map-pin',
+      on: 'Activada',
+      off: 'Desactivada',
+    },
   ];
 
   async togglePref(key: keyof Preferences): Promise<void> {

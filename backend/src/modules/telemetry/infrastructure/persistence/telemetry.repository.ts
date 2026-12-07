@@ -41,6 +41,8 @@ export interface TelemetryInput {
     idArea: number | null;
     type: TelemetryEventType;
     reason: string | null;
+    latitude: number | null;
+    longitude: number | null;
     occurredAt: Date;
 }
 
@@ -129,6 +131,8 @@ export class TelemetryRepository implements ITelemetryRepository {
             id_area: input.idArea,
             event_type: input.type,
             reason: input.reason,
+            latitude: input.latitude,
+            longitude: input.longitude,
             occurred_at: input.occurredAt,
         });
         const saved = await this.repo.save(entity);
@@ -145,6 +149,8 @@ export class TelemetryRepository implements ITelemetryRepository {
                 id_area: input.idArea,
                 event_type: input.type,
                 reason: input.reason,
+                latitude: input.latitude,
+                longitude: input.longitude,
                 occurred_at: input.occurredAt,
             })
         );

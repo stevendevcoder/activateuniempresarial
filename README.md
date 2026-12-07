@@ -28,7 +28,7 @@ Proyecto académico — Uniempresarial, promoción 16B.
 | Capa | Tecnología |
 |---|---|
 | Frontend | Angular 19 + Tailwind CSS v4 |
-| Móvil | Capacitor 7 (Android) |
+| Móvil | Ionic + Capacitor 8 (Android) |
 | Backend | Node.js 20 + Express 5 + TypeORM |
 | Base de datos | PostgreSQL 16 |
 | Autenticación | JWT + bcrypt |
@@ -62,13 +62,55 @@ Cada módulo del backend sigue arquitectura en capas: `routes` → `controller` 
 
 ## Requisitos previos
 
-- Node.js 20 o superior
+- Node.js 22 o superior para el backend (Vitest 5 requiere Node 22)
 - Docker Desktop (o PostgreSQL 16 instalado localmente)
 - Angular CLI: `npm install -g @angular/cli`
 
 ---
 
 ## Puesta en marcha
+
+### Docker Compose
+
+La forma recomendada de ejecutar el sistema completo es con Docker Desktop:
+
+```bash
+copy .env.docker.example .env
+docker compose up --build
+```
+
+Para activar las notificaciones push, genera una vez las claves VAPID y pega los tres valores en el archivo local `.env` antes de levantar o reconstruir el servicio. Estas claves identifican a la aplicación; no se versionan ni se comparten con el frontend.
+
+```bash
+npx web-push generate-vapid-keys
+docker compose up -d --build backend frontend
+```
+
+Luego inicia sesión en `http://localhost:8080` y acepta el permiso del navegador al elegir **Activar**. En `localhost`, Chrome y Edge permiten el uso de service workers necesario para esta función.
+
+La aplicación queda disponible en `http://localhost:8080`. El frontend (Nginx) es el único componente público; redirige `/api` a la API Node.js, y PostgreSQL permanece accesible para desarrollo en el puerto definido por `POSTGRES_PORT` (por defecto, `5433`).
+
+Para abrir pgAdmin de forma opcional:
+
+```bash
+docker compose --profile tools up -d pgadmin
+```
+
+No se deben versionar las claves de `.env`. Para detener los servicios sin borrar la información de PostgreSQL: `docker compose down`.
+
+### Android con Capacitor
+
+El proyecto Android se encuentra en `frontend/android` e integra los plugins oficiales de cámara y geolocalización. Para compilar un APK de desarrollo:
+
+```bash
+cd frontend
+npm run build:mobile
+npx cap sync android
+cd android
+gradlew.bat assembleDebug
+```
+
+El APK se genera en `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. Se requiere Android Studio (SDK y JDK); no se versionan `android/local.properties`, APKs ni claves de firma.
 
 ### 1. Clonar
 

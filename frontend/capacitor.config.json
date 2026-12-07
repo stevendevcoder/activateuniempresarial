@@ -1,0 +1,8 @@
+{
+  "appId": "co.edu.uniempresarial.activate",
+  "appName": "ACTIVATE",
+  "webDir": "dist/activate/browser",
+  "server": {
+    "androidScheme": "https"
+  }
+}

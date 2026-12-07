@@ -66,6 +66,8 @@ export class PortalService {
     idPausa: number | null;
     idArea: number | null;
     reason?: string;
+    latitude?: number;
+    longitude?: number;
   }): Observable<{ message: string; eventId: number }> {
     return this.http.post<{ message: string; eventId: number }>(`${this.api}/telemetry/events`, payload);
   }

@@ -112,6 +112,9 @@
               <p class="text-[11px] text-slate-500 mt-0.5">
                 {{ auth.preferences()[item.key] ? item.on : item.off }}
               </p>
+              @if (item.key === 'approximateLocation') {
+                <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">Solo al iniciar una pausa; nunca se rastrea tu ubicación.</p>
+              }
             </div>
 
             <button type="button" (click)="togglePref(item.key)"
