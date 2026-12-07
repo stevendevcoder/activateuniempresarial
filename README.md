@@ -209,6 +209,7 @@ PR / push a main ──► CI (ci.yml) ──► ¿pasó en main? ──► CD (
 - **CI** se ejecuta en cada pull request y en cada push a `main`/`develop`. Si algún job falla, el PR no debería fusionarse.
 - **CD** arranca solo cuando CI termina bien sobre `main` (o a mano desde la pestaña *Actions* → *CD* → *Run workflow*). Publica:
   - `ghcr.io/<owner>/activateuniempresarial-backend` y `-frontend`, con las etiquetas `latest` y el SHA del commit.
+  - Si existen los secretos `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`, las mismas imágenes en Docker Hub: `<usuario>/activate-backend` y `<usuario>/activate-frontend`.
   - Un *release* `v1.0.N` con el APK listo para instalar en Android.
   - Si existe el secreto `DEPLOY_HOOK_URLS` (URLs de *deploy hook* de Render, Railway, etc., separadas por coma), dispara el redeploy del servidor.
 
@@ -218,6 +219,8 @@ Configuración opcional en *Settings → Secrets and variables → Actions*:
 |---|---|---|
 | `MOBILE_API_URL` | Variable | URL pública del backend que usará el APK (por ejemplo, `https://api.midominio.com`). |
 | `DEPLOY_HOOK_URLS` | Secreto | Deploy hooks del proveedor de hosting. |
+| `DOCKERHUB_USERNAME` | Secreto | Usuario de Docker Hub (activa la publicación allí). |
+| `DOCKERHUB_TOKEN` | Secreto | *Access token* de Docker Hub con permiso *Read & Write* (no la contraseña). |
 
 Las credenciales nunca se escriben en los workflows: en CI se usan valores desechables para la base efímera del runner y el resto llega por secretos.
 

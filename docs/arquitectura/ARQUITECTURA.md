@@ -165,13 +165,13 @@ flowchart LR
 
     subgraph cd["CD · .github/workflows/cd.yml"]
         direction TB
-        img["<b>docker-images</b> (matrix)<br/>backend · frontend<br/>→ ghcr.io :latest y :sha"]
+        img["<b>docker-images</b> (matrix)<br/>backend · frontend<br/>→ ghcr.io y Docker Hub<br/>:latest y :sha"]
         rel["<b>android-release</b><br/>APK apuntando a vars.MOBILE_API_URL<br/>→ GitHub Release v1.0.N"]
         dep["<b>deploy</b><br/>webhooks DEPLOY_HOOK_URLS<br/>(Render / Railway / servidor)"]
         img --> dep
     end
 
-    img --> ghcr[("GitHub Container Registry")]
+    img --> ghcr[("GHCR · Docker Hub")]
     rel --> release[("Releases · APK")]
     dep --> prod["Servidor / hosting<br/>docker compose pull && up -d"]
     ghcr -.-> vag["Vagrant / Docker local<br/>(misma rama main)"]
